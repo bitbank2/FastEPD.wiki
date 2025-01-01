@@ -9,8 +9,6 @@ class BBEPDIY {
     int initPanel(int iPanelType);
     int initCustomPanel(BBPANELDEF *pPanel, BBPANELPROCS *pProcs);
     int setPanelSize(int width, int height);
-    void shutdown(void);
-    int getStringBox(const char *text, BBEPRECT *pRect);
     int setMode(int iMode); // set graphics mode
     uint8_t *previousBuffer(void) { return _state.pPrevious;}
     uint8_t *currentBuffer(void) { return _state.pCurrent;}
@@ -29,10 +27,10 @@ class BBEPDIY {
     void setTextColor(int iFG, int iBG = BBEP_TRANSPARENT);
     void setCursor(int x, int y) {_state.iCursorX = x; _state.iCursorY = y;}
     int loadBMP(const uint8_t *pBMP, int x, int y, int iFG, int iBG);
-    int loadBMP3(const uint8_t *pBMP, int x, int y);
     int loadG5Image(const uint8_t *pG5, int x, int y, int iFG, int iBG);
     void setFont(int iFont);
     void setFont(const void *pFont);
+    int getStringBox(const char *text, BBEPRECT *pRect);
     void drawLine(int x1, int y1, int x2, int y2, int iColor);
     void drawPixel(int16_t x, int16_t y, uint8_t color);
     void drawPixelFast(int16_t x, int16_t y, uint8_t color);
@@ -56,33 +54,29 @@ class BBEPDIY {
 
 The class is a C++ wrapper for the C code which does all of the actual work. The BBEPDIYSTATE structure is kept private, but is passed as a pointer to the 'worker' functions. This makes it easy to lift out the C code if you want to use it in a pure C project. Here are details of each method:<br>
 <br>
-**open()**<br>
-There are three versions of the open method - two for images in memory (RAM or FLASH) and another for images coming from a file. Both return 1 for success, 0 for failure. The success or failure depends not just on the file successfully opening, but also on the JPEG image file being parsed a little to gather the size and other header info. Once this function returns successfully, you can use `getWidth()` and `getHeight()`.<br>
+**initPanel(int iPanel)**<br>
+The integer panel value passed to this function will be one of the pre-defined names (e.g. BB_PANEL_M5PAPERS3). This will set up the I/O and allocate the memory to prepare the panel for use. Normally a panel definition has all of the information needed, but in the case of the EPDiy V7 PCB, you would need to define the panel size separately (see setPanelSize below).<br>
 <br>
-**close()**<br>
-You can call this any time to close the file handle associated with your image. For files coming from memory, this has no effect.<br>
+**initCustomPanel(BBPANELDEF *, BBPANELPROCS *)**<br>
+This method is initializing a custom PCB and panel. Pass it the panel definition structure and callback functions (see below for info on the callback functions).<br>
 <br>
-**decode(x, y, options)**<br>
-This method decodes the current image and returns 1 if it succeeds. The x,y offset allows you to specify where on the target display the image is drawn (upper left corner). The following options can be used (can be combined):<br>
-JPEG_SCALE_HALF - decode the image at 1/2 size<br>
-JPEG_SCALE_QUARTER - decode the image at 1/4 size<br>
-JPEG_SCALE_EIGHTH - decode the image at 1/8 size<br>
-JPEG_EXIF_THUMBNAIL - decode the thumbnail, not the main image<br>
+**setPanelSize(int w, int h)**<br>
+This method allows you to define the type of eink panel you're using separately from the hardware platform. Specifically, this is for the EPDiy V7 PCB where you can connect a variety of panels to it.<br>
 <br>
-**decodeDither(uint8_t *pDither, int iOptions)**<br>
-This method decodes the current image and returns 1 if it succeeds. The output type must be set to one of the 3 dithered options. Since this requires more memory than is available in the default JPEGIMAGE structure, you must provide your own RAM pointer which must hold at least width x 16 bytes. For example, if your image is 640x480 and you're decoding it at half-size, you must provide a buffer that is 320x16 = 5120 bytes.<br>
+**setMode(int mode)**<br>
+This method allows you to switch pixel modes. The only accepted values are BB_MODE_1BPP and BB_MODE_4BPP. The mode can be switched at any time after initializing the panel<br>
 <br>
-**getWidth()**<br>
-Returns the image width in pixels. This can be called any time after a successful open().<br>
+**previousBuffer()**<br>
+Returns a pointer to the internal buffer used to hold the previous image.<br>
 <br>
-**getWidth()**<br>
-Returns the height in pixels.<br>
+**currentBuffer()**<br>
+Returns a pointer to the internal buffer used to hold the current image.<br>
 <br>
-**hasThumb()**<br>
-This method returns true/1 if the image contains an Exif thumbnail.<br>
+**einkPower(int bOn)**<br>
+This method allows you to enable or disable the DC/DC circuit which powers the eink display.<br>
 <br>
-**getThumbWidth()**<br>
-Returns the thumbnail width in pixels (if present).<br>
+**fullUpdate(bool bFast, bool bKeepOn, BBEPRECT *pRect)**<br>
+Perform a full (flashing) update.<br>
 <br>
 **getThumbHeight()**<br>
 Returns the thumbnail height in pixels (if present).<br>
