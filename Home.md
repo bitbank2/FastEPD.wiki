@@ -76,69 +76,36 @@ Returns a pointer to the internal buffer used to hold the current image.<br>
 This method allows you to enable or disable the DC/DC circuit which powers the eink display.<br>
 <br>
 **fullUpdate(bool bFast, bool bKeepOn, BBEPRECT *pRect)**<br>
-Perform a full (flashing) update.<br>
+Perform a full (flashing) update with various options. The first parameter (bFast) indicates if you would like a fast (single flash of B/W) or normal (double flash). If your display has accumulated ghosting from previous updates, a doube-flash might be needed to clear it completely. The second parameter (bKeepOn) indicates if you would like the DC/DC circuit to stay powered on after the update is complete. If you're going to immediately do more updates, then it can be worth keeping the power on to save time. A power on sequence normally takes 10-40ms. The third parameter allows you to define an update region such that only those pixels are affected by the update.<br>
 <br>
-**getThumbHeight()**<br>
-Returns the thumbnail height in pixels (if present).<br>
+**partialUpdate(int bKeepOn, int iStartRow, int iEndRow)**<br>
+Perform a partial (non-flashing) update. This update method looks at the current image buffer and compares it to the previous image buffer and changes the pixels that have changed (one direction: B->W or W->B). As with the fullUpdate, the bKeepOn parameter allows you to indicate that you would like the DC/DC boost power to stay on after the update is finished. The next two parameters indicate the starting and ending row numbers that need to be updated. If you don't specify them, the entire display will be updated. If you know that you're only changing a few lines, this can increase the speed of the update. The row values are for the native orientation of the display panel. If you're working at a rotation angle of 90 or 270 degrees, then these values will refer to the columns.<br>
 <br>
-**getLastError()**<br>
-Returns the last error or JPEG_SUCCESS of none.<br>
+**setRotation(int iAngle)**<br>
+Set the drawing rotation angle to 0,90,180 or 270 degrees. This affects all drawing, but does not have any effect on the existing data in the current and previous buffers. For example, if you want to display text in multiple orientations at the same time, simply call this method and continue drawing on the display.<br>
 <br>
-**setPixelType(int iPixelType)**<br>
-Can be one of RGB565_LITTLE_ENDIAN (the default), RGB565_BIG_ENDIAN, EIGHT_BIT_GRAYSCALE, FOUR_BIT_DITHERED, TWO_BIT_DITHERED, or ONE_BIT_DITHERED. This **MUST** be called after open() or it will be reset to the default. If you choose the 8-bit grayscale option, all images will return grayscale pixels (color and grayscale). The dither options require the use of the decodeDither() method instead of the decode() method<br>
+**getRotation(void)**<br>
+Returns the current drawing orientation.<br>
 <br>
-**setMaxOutputSize(int iMaxMCUs)**<br>
-JPEGDEC will try to draw as many pixels as possible in each callback of the draw function. An internal buffer holds up to 2048 pixels per call. If you would like fewer pixels draw per call, you can set this value to the maximum number of MCUs (minimum coded units) that will be passed in each draw call. For example, by default when decoding a 4:2:0 subsampled image, each MCU is 16x16 pixels, so each draw call will have up to 8 MCUs arranged as 128x16 pixel blocks<br>
+**backupPlane(void)**<br>
+This method copies the current image buffer into the previous image buffer. This can be useful for controlling partial updates after the power is lost. If you know the content that you previously drew, you can re-create it, draw the new content and then do a non-flashing update after the memory contents were lost (e.g. after ESP32 deep sleep).<br>
 <br>
-**setCropArea(int x, int y, int w, int h)**<br>
-This method allows you to tell JPEGDEC to only decode a smaller portion of the image (along MCU boundaries). The output sent to the JPEGDraw callback will only contain the pixels you've specified in the crop area. The decoding will go proportionally faster because the undesired pixels do not need to be processed.<br>
-<br>
-**getCropArea(int *x, int *y, int *w, int *h)**<br>
-This method returns the adjusted crop area. The crop area must be along MCU boundaries, so an area requested with setCropArea() may be adjusted to fit on MCU boundaries. The rectangle will be enlarged if partial MCUs are specified.<br>
 ## The Callback Functions
-There are 5 callback functions defined by JPEGDEC. If you're displaying an image from memory, then you only need to provide a single function - JPEG_DRAW_CALLBACK because the memory 'file' functions are provided for you inside the library code. The example sketches contain code which implements this sufficiently to display most JPEGs properly on any LCD. Let's see what's involved in implementing it. Here's the function prototype:<br>
+There are 3 callback functions which allow you to support your own custom parallel eink hardware. Inside bb_epdiy there are multiple versions of these functions for the included hardware support. If you've got a board which isn't yet supported, it's fairly easy to implement your own.<br>
 
 ```C
-typedef void (JPEG_DRAW_CALLBACK)(JPEGDRAW *pDraw);
+typedef int (BB_EINK_POWER)(void *pBBEP, int bOn);
 ```
-
-The JPEGDRAW structure is defined like this:<br>
+This function is for turning on and off the power supply to the eink panel. The void pointer points to the BBEPDIYSTATE structure within the class instance.<br>
 
 ```C
-typedef struct jpeg_draw_tag
-{
-  int x, y; // corner offset of this block of pixels
-  int iWidth, iHeight; // size of this pixel block
-  int iBpp; // bit depth of the pixels (8 or 16)
-  uint16_t *pPixels; // RGB565 pixels
-  void *pUser;
-} JPEGDRAW;
+typedef int (BB_IO_INIT)(void *pBBEP);
 ```
-
-Hopefully you find the comments for each member variable pretty clear. The JPEGDRAW callback is tasked with drawing the current block of pixels on the display. It's provided with the RGB565 pixel data arranged in a width x height block. The code tries by default to send as many pixels as possible per call. The only way to work efficiently on serial displays is to write as many pixels as possible in each transaction. It also helps if your MCU can use DMA to write those pixels so that it doesn't have to wait for the each write transaction to finish. The examples which use my [bb_spi_lcd](https://github.com/bitbank2/bb_spi_lcd) library make use of DMA on a few systems. The code to manage DMA transactions hasn't been abstracted by the Arduino API, so it must be written uniquely for each MCU. Since we're trying to use as little RAM as possible on the target MCU, we need to make use of the memory built into the LCD controller.<br>
-<br>
-The other 4 callback functions need to be implemented if you're working with files. They implement the standard functions of open, close, read, and seek:<br>
-
+This function initializes the I/O of the board (not including the ESP32 LCD peripheral). This is for initializing any GPIOs or I/O expanders needed to talk to the display panel.<br>
 ```C
-typedef void * (JPEG_OPEN_CALLBACK)(char *szFilename, int32_t *pFileSize);
-typedef void (JPEG_CLOSE_CALLBACK)(void *pHandle);
-typedef int32_t (JPEG_READ_CALLBACK)(JPEGFILE *pFile, uint8_t *pBuf, int32_t iLen);
-typedef int32_t (JPEG_SEEK_CALLBACK)(JPEGFILE *pFile, int32_t iPosition);
+typedef void (BB_ROW_CONTROL)(void *pBBEP, int iMode);
 ```
+This function is for controlling the row counter of the display. Two possible values are sent in the iMode parameter: ROW_START and ROW_STEP. This function must control the signals needed to reset and step the row counter.<br>
 
-The challenge with the file system callbacks is that file access on Arduino is usually not associated with a simple file handle, but with a C++ class. In order to manage this in a generic way that will work for all possible systems, the JPEGDEC class holds onto a `void *` pointer which you would like use to hold a class pointer. Let's look at the JPEG_CLOSE_CALLBACK function I wrote for the Arduino SD library to understand how this is done:<br>
-
-```C
-void JPEGCloseFile(void *pHandle)
-{
-  File *f = static_cast<File *>(pHandle);
-  if (f != NULL)
-    f->close();
-}
-```
-
-The trick to making it all work is just to use `static_cast` to convert the `void *` into whatever class you need to access files.<br>
-<br>
-See any of the sdcard example sketches for how to implement the other callback functions.<br>
-
+It is probably easiest to see how these functions work by looking at the M5PaperS3 implementation. It doesn't use any I2C expanders or power control chips, it simply uses the ESP32's GPIO to directly control all operations of the eink panel.<br>
 
