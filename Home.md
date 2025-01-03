@@ -21,7 +21,7 @@ class BBEPDIY {
     void drawRoundRect(int x, int y, int w, int h, int r, uint8_t color);
     void fillRoundRect(int x, int y, int w, int h, int r, uint8_t color);
     void fillScreen(uint8_t iColor);
-    void drawRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color);
+    void drawRect(int x, int y, int w, int h, uint8_t color);
     void fillRect(int x, int y, int w, int h, uint8_t color);
     void setTextWrap(bool bWrap);
     void setTextColor(int iFG, int iBG = BBEP_TRANSPARENT);
@@ -90,6 +90,36 @@ Returns the current drawing orientation.<br>
 **backupPlane(void)**<br>
 This method copies the current image buffer into the previous image buffer. This can be useful for controlling partial updates after the power is lost. If you know the content that you previously drew, you can re-create it, draw the new content and then do a non-flashing update after the memory contents were lost (e.g. after ESP32 deep sleep).<br>
 <br>
+**void drawRoundRect(int x, int y, int w, int h, int r, uint8_t color);**<br>
+This method draws a rectangle (outline) with rounded corners. The fifth parameter is the radius of the 90 degree arc used to draw each corner.<br>
+<br>
+**void fillRoundRect(int x, int y, int w, int h, int r, uint8_t color);**<br>
+This method draws a filled rectangle with rounded corners. The fifth parameter is the radius of the 90 degree arc used to draw each corner.<br>
+<br>
+**void fillScreen(uint8_t color);**<br>
+This method fills the current image buffer with the given color. The previous image buffer is unaffected.<br>
+<br>
+**void drawRect(int x, int y, int w, int h, uint8_t color);**
+Draw a rectangle (outline) in the given color.<br>
+<br>
+**void fillRect(int x, int y, int w, int h, uint8_t color);**
+Draw a filled rectangle in the given color.<br>
+<br>
+**void setTextWrap(bool bWrap);**<br>
+Enable or disable the automatic wrapping of text when it reaches the end of the current line.<br>
+<br>
+**void setTextColor(int iFG, int iBG = BBEP_TRANSPARENT);**
+Sets the color for text to be drawn. The first parameter is the foreground color and the second is the background. Either one can be set to BBEP_TRANSPARENT to not draw any color.<br>
+<br>
+**void setCursor(int x, int y);**<br>
+Sets the cursor position for drawing text. Internal fonts use 0,0 as the upper left corner of the character box. TrueType converted fonts use the baseline of the font as 0,0 with negative offsets for the top.<br>
+<br>
+**int loadBMP(const uint8_t *pBMP, int x, int y, int iFG, int iBG);**<br>
+Load a 1-bit Windows BMP image and draw it at the given x,y. The foreground and background colors determine how 1's and 0's of the image will be drawn onto the image buffer.<br>
+<br>
+**int loadG5Image(const uint8_t *pG5, int x, int y, int iFG, int iBG);**<br>
+Decompress and draw a Group5 compressed image at the given x,y with the given colors. See the section below about compressed fonts and images.<br>
+<br>
 ## The Callback Functions
 There are 3 callback functions which allow you to support your own custom parallel eink hardware. Inside bb_epdiy there are multiple versions of these functions for the included hardware support. If you've got a board which isn't yet supported, it's fairly easy to implement your own.<br>
 
@@ -110,4 +140,7 @@ This function is for controlling the row counter of the display. Two possible va
 It is probably easiest to see how these functions work by looking at the M5PaperS3 implementation. It doesn't use any I2C expanders or power control chips, it simply uses the ESP32's GPIO to directly control all operations of the eink panel.<br>
 
 ## How does parallel eink work?<br>
-For people familiar with SPI epaper displays like the small ones found in supermarket shelf labels, the larger parallel ones work on the same principal. Charged pigment particles are suspended in a clear oil between two conductors and pushed back and forth with an electric field. The smaller displays normally have a dedicated controller built onto the display glass (e.g. SSD16xx or UC81xx) which is optimized for low power. You send it commands and data over a 1-bit serial bus (SPI) and it manages the framebuffer and updating of the pixels. Parallel eink displays are very similar except that there is no low power controller on the glass and instead, a simple state machine is exposed. This state machine allows you to write data a row at a time and step to the next row. The row data consists of 2-bits per pixel which control the two transistors of each pixel. The 2 bits normally mean the following: 00 = floating/no-change, 01=make darker, 10=make lighter, 11=skip. The display only has memory for a single row, so you need to manage the framebuffer on the MCU side. Since the pixel control bits are sent 8 or 16 at a time (parallel data bus) and at high speed (~20MHz), you can push a whole frame's worth of data quite quickly. One catch - it takes more than one "push" to get the pixels to be fully positioned into a black or white state. For the average panel, it may need 5 to 10 pushes to get the pixel to fully go from one state to another. This may seem impractical - why not just do the full push in one shot. There are two reasons - one is that the temperature affects the viscosity of the oil. The colder the ambient temperature, the slower the granules move. This means that it will take more 'pushes' to get the color you want. The other reason is that by allowing an incremental push, the display can support shades of gray between black and white. Now we've hit the really complex subject of getting 16 good looking gray levels from black and white eink! Besides the temperature, the mobility of the granules increases if they're thrust back and forth between their black and white states. This is why a 'full' update will set all pixels to black and then white and then the final color - to ensure that they're maximally mobile and will be fully set into their extreme positions. To get more than a few unique gray levels, it requires a long set of moves (->B->W->B->B->W) to tease them into middle positions. The manufacturer (EInk) publishes a matrix of values for each temperature and for transitioning from one gray level to another. Sometimes these tables stretch for more than 40 steps per color change! There are more simplistic efforts to get gray levels that take fewer steps, but result in poorly distributed grays. This set of steps has mistakenly been called a "waveform". There's no waveform involved in eink displays - it's a purely digital device with several fixed states.
+For people familiar with SPI epaper displays like the small ones found in supermarket shelf labels, the larger parallel ones work on the same principal. Charged pigment particles are suspended in a clear oil between two conductors and pushed back and forth with an electric field. The smaller displays normally have a dedicated controller built onto the display glass (e.g. SSD16xx or UC81xx) which is optimized for low power. You send it commands and data over a 1-bit serial bus (SPI) and it manages the framebuffer and updating of the pixels. Parallel eink displays are very similar except that there is no low power controller on the glass and instead, a simple state machine is exposed. This state machine allows you to write data a row at a time and step to the next row. The row data consists of 2-bits per pixel which control the two transistors of each pixel. The 2 bits normally mean the following: 00 = floating/no-change, 01=make darker, 10=make lighter, 11=skip. The display only has memory for a single row, so you need to manage the framebuffer on the MCU side. Since the pixel control bits are sent 8 or 16 at a time (parallel data bus) and at high speed (~20MHz), you can push a whole frame's worth of data quite quickly. One catch - it takes more than one "push" to get the pixels to be fully positioned into a black or white state. For the average panel, it may need 5 to 10 pushes to get the pixel to fully go from one state to another. This may seem impractical - why not just do the full push in one shot. There are two reasons - one is that the temperature affects the viscosity of the oil. The colder the ambient temperature, the slower the granules move. This means that it will take more 'pushes' to get the color you want. The other reason is that by allowing an incremental push, the display can support shades of gray between black and white. Now we've hit the really complex subject of getting 16 good looking gray levels from black and white eink! Besides the temperature, the mobility of the granules increases if they're thrust back and forth between their black and white states. This is why a 'full' update will set all pixels to black and then white and then the final color - to ensure that they're maximally mobile and will be fully set into their extreme positions. To get more than a few unique gray levels, it requires a long set of moves (->B->W->B->B->W) to tease them into middle positions. The manufacturer (EInk) publishes a matrix of values for each temperature and for transitioning from one gray level to another. Sometimes these tables stretch for more than 40 steps per color change! There are more simplistic efforts to get gray levels that take fewer steps, but result in poorly distributed grays. This set of steps has mistakenly been called a "waveform". There's no waveform involved in eink displays - it's a purely digital device with several fixed states.<br>
+
+## Compressed Fonts and Images
+This library uses the same data compression as my bb_epaper library. I modified CCITT Group4 2D compression to be more compact for embedded systems. I call it "Group5" compression. It is an excellent fit for font data and 1-bit graphics with lossless compression ratios approaching 20:1 in some cases. For the case of TrueType fonts, a set of 256 characters of large dimensions (> 100pt) can usually fit in less than 10K of space after being compressed. Since this compression is fast and efficient, all converted fonts are stored compressed. Images can optionally be compressed with the provided tool too.<br>
