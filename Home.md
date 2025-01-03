@@ -1,11 +1,11 @@
 ## Public API
-The BBEPDIY class exposes the methods detailed below.<br>
-This is the entire class definition for BBEPDIY:<br>
+The FASTEPD class exposes the methods detailed below.<br>
+This is the entire class definition for FASTEPD:<br>
 
 ```C
-class BBEPDIY {
+class FASTEPD {
   public:
-    BBEPDIY() {memset(&_state, 0, sizeof(_state)); _state.iFont = FONT_8x8; _state.iFG = BBEP_BLACK;}
+    FASTEPD() {memset(&_state, 0, sizeof(_state)); _state.iFont = FONT_8x8; _state.iFG = BBEP_BLACK;}
     int initPanel(int iPanelType);
     int initCustomPanel(BBPANELDEF *pPanel, BBPANELPROCS *pProcs);
     int setPanelSize(int width, int height);
@@ -48,7 +48,7 @@ class BBEPDIY {
 #endif
 
   protected:
-    BBEPDIYSTATE _state;
+    FASTEPDSTATE _state;
 };
 ```
 
