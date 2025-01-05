@@ -120,6 +120,47 @@ Load a 1-bit Windows BMP image and draw it at the given x,y. The foreground and 
 **int loadG5Image(const uint8_t *pG5, int x, int y, int iFG, int iBG);**<br>
 Decompress and draw a Group5 compressed image at the given x,y with the given colors. See the section below about compressed fonts and images.<br>
 <br>
+**void setFont(int iFont);**<br>
+This version of the overloaded function sets the current font to one of the internal, fixed width fonts. Valid values are: FONT_6x8, FONT_8x8, FONT_12x16, FONT_16x16.<br>
+<br>
+**void setFont(const void *pFont);**<br>
+This version of the overloaded function takes a void pointer to a compressed BB_FONT. This data can be compiled into the code or loaded dynamically at run time.<br>
+<br>
+**int getStringBox(const char *text, BBEPRECT *pRect);**<br>
+Returns the rectangle which completely surrounds the given string. The coordinates are relative to the current cursor position. For example, if using a BB_FONT (converted TrueType font) and the cursor is at 0,0, then the starting Y value will be negative since TrueType fonts measure the Y=0 point from the baseline of the font.<br>
+<br>
+**void drawLine(int x1, int y1, int x2, int y2, int iColor);**<br>
+Draw a Bresenham line from x1,y1 to x2,y2 with the given color.<br>
+<br>
+**void drawPixel(int16_t x, int16_t y, uint8_t color);**<br>
+Draw a pixel at x,y of the given color. The boundary conditions will be checked to ensure that the pixel isn't drawn beyond the edges of the current display area.<br>
+**void drawPixelFast(int16_t x, int16_t y, uint8_t color);**<br>
+This pixel draw function is faster because it doesn't do boundary checking. If you're sure that you won't ask it to draw outside of the current display area, then this will use fewer CPU cycles.<br>
+<br>
+**int16_t height(void) { return _state.height;}**<br>
+Returns the current height of the display in pixels. This will change to be the physical width of the display if the rotation is set to 90 or 270 degrees.<br>
+<br>
+**int16_t width(void) {return _state.width;}**<br>
+Returns the current width of the display in pixels. This will return the physical height of the display if the rotation angle is set to 90 or 270 degrees.<br>
+<br>
+**void drawCircle(int32_t x, int32_t y, int32_t r, uint32_t color);**<br>
+Draw a Bresenham circle (outline) with the given color.<br>
+<br>
+**void fillCircle(int32_t x, int32_t y, int32_t r, uint32_t color);**<br>
+Draw a filled Bresenham circle with the given color.<br>
+<br>
+**void drawEllipse(int16_t x, int16_t y, int32_t rx, int32_t ry, uint16_t color);**<br>
+Draw an ellipse (outline) with the given color. The radius in the X and Y directions are specified separately.<br>
+<br>
+**void fillEllipse(int16_t x, int16_t y, int32_t rx, int32_t ry, uint16_t color);**<br>
+Draw a filled ellipse with the given color. The radius of the X and Y directions are specified separately.<br>
+<br>
+**void drawString(const char *pText, int x, int y);**<br>
+Draw a text string using the currently selected font and the currently selected colors starting at the x,y position provided.<br>
+<br>
+**void drawSprite(const uint8_t *pSprite, int cx, int cy, int iPitch, int x, int y, uint8_t iColor);**<br>
+Draw a sprite (1-bit uncompressed graphics) at the given position and color. The iPitch value is the number of bytes per line of the image data. For example, if your sprite is 32 pixels wide with no padding, the iPitch value will be 4 (32/8).<br>
+<br>
 ## The Callback Functions
 There are 3 callback functions which allow you to support your own custom parallel eink hardware. Inside bb_epdiy there are multiple versions of these functions for the included hardware support. If you've got a board which isn't yet supported, it's fairly easy to implement your own.<br>
 
