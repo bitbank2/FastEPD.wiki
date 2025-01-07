@@ -1,4 +1,4 @@
-![FastEPD logo](https://github.com/user-attachments/assets/f2e4ae58-f718-42b5-83e0-b525a6c3a6ab)
+![FastEPD logo](https://github.com/user-attachments/assets/941630db-f59b-4f74-a1b9-dca0bfdca5df)
 
 ## Public API
 The FASTEPD class exposes the methods detailed below.<br>
