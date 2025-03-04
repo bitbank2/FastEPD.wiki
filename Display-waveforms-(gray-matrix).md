@@ -1,5 +1,11 @@
 I will use this page to share some gray matrix for display that I modified by hand.
 
+Way to add a custom matrix is to use this simple line:
+
+```c
+epaper.setCustomMatrix(myMatrix, sizeof(myMatrix));
+```
+
 ### ED115OC1 resolution: 2760*2070 
 
 ```c
